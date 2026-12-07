@@ -9,6 +9,10 @@
   var HALL = {
     id: 'east-asia',
     updated: '2026-12-06',
+    name: { en: 'East Asia', zh: '東亞' },
+    // Map box: equirectangular, x squeezed by cos(36°) so East Asia keeps its shape.
+    view: { lon0: 72, lon1: 150, lat0: 17, lat1: 55, latRef: 36 },
+    mapAlt: { en: 'Map of East Asia: countries, seas and Mount Fajiu', zh: '東亞地圖：國家、海與發鳩山' },
     title: { en: 'East Asia — the first hall', zh: '東亞——第一館' },
     intro: {
       en: 'Where the countries are, the seas between them, and one myth that still lives on a real mountain. Every card is labelled Fact or Legend and names its sources, so you can check it yourself. Tap a card or a place on the map; the address bar keeps what you chose, so a link shows the same view.',
