@@ -255,6 +255,7 @@ ok(/South-east Asia/.test(readme) && /hall=/.test(readme), 'README names hall 2 
 // --- edge cases + page wiring (coverage burn 2026-12-07) -----------------------
 const KNOWN = [];
 require('./test-edges.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
+require('./test-land.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
 KNOWN.forEach(n => console.warn('KNOWN BUG (not counted as a failure; see .planning/audits/coverage-2026-12-07.md): ' + n));
 
 console.log((failed ? 'FAILED' : 'ok') + ' — ' + passed + ' passed, ' + failed + ' failed' + (KNOWN.length ? ', ' + KNOWN.length + ' known bugs' : ''));
