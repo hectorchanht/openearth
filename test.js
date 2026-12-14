@@ -258,7 +258,8 @@ require('./test-edges.js')(ok, (cond, name) => { if (cond) ok(true, name); else 
 require('./test-land.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
 require('./test-render.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
 require('./test-analytics.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
-KNOWN.forEach(n => console.warn('KNOWN BUG (not counted as a failure; see .planning/audits/coverage-2026-12-07.md and coverage-2026-12-14.md): ' + n));
+require('./test-copy.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
+KNOWN.forEach(n => console.warn('KNOWN BUG (not counted as a failure; see .planning/audits/coverage-2026-12-*.md): ' + n));
 
 console.log((failed ? 'FAILED' : 'ok') + ' — ' + passed + ' passed, ' + failed + ' failed' + (KNOWN.length ? ', ' + KNOWN.length + ' known bugs' : ''));
 process.exit(failed ? 1 : 0);
