@@ -249,8 +249,12 @@ ok(/END GOAL/.test(html) && /ROADMAP/.test(html), 'founding record sections kept
 const png = fs.readFileSync(path.join(__dirname, 'og.png'));
 ok(png.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) && png.readUInt32BE(16) === 1200 && png.readUInt32BE(20) === 630,
   'og.png is a 1200x630 PNG');
-const readme = fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8');
-ok(/South-east Asia/.test(readme) && /hall=/.test(readme), 'README names hall 2 and the hall URL');
+// README.md is the default (Traditional Chinese), README.en.md the English one beside it: both name what is live
+['README.md', 'README.en.md'].forEach(f => {
+  const readme = fs.readFileSync(path.join(__dirname, f), 'utf8');
+  ok(/South-east Asia/.test(readme) && /hall=/.test(readme), f + ' names hall 2 and the hall URL');
+});
+ok(/東南亞/.test(fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8')), 'README.md is the Traditional Chinese one');
 
 console.log((failed ? 'FAILED' : 'ok') + ' — ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
