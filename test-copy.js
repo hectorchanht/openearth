@@ -58,10 +58,26 @@ module.exports = function (ok, known) {
   ok((L.k7 || [''])[0].includes(ATLAS.order.length + ' halls live: ' + ATLAS.order.map(id => ATLAS.halls[id].name.en).join(', ')) &&
     (L.k7 || ['', ''])[1].includes('館已上線：' + ATLAS.order.map(id => ATLAS.halls[id].name.zh).join('、')),
     'STATUS line: names every hall, in order, in EN and 繁中');
-  const readme = read('README.md');
-  const rs = (readme.match(/^Status: .*$/m) || [''])[0];
-  ok(ATLAS.order.every(id => rs.includes(ATLAS.halls[id].name.en)) && shared.every(c => rs.includes(c.name.en.replace(/^the /i, ''))),
-    'README Status line names every hall and every shared card');
+  // README.md is Traditional Chinese (the default), README.en.md English: each Status line follows the halls
+  [['README.md', /^狀態：.*$/m, 'zh'], ['README.en.md', /^Status: .*$/m, 'en']].forEach(([f, re, lang]) => {
+    const rs = (read(f).match(re) || [''])[0];
+    const bare = n => n[lang].replace(/^the /i, '');
+    ok(ATLAS.order.every(id => rs.includes(bare(ATLAS.halls[id].name))) && shared.every(c => rs.includes(bare(c.name))),
+      f + ' Status line names every hall and every shared card');
+  });
+  // two READMEs drift apart silently: both must name the same files, sections and hall dates
+  const facts = f => {
+    const t = read(f);
+    return {
+      code: [...new Set([...t.matchAll(/`([^`\n]+)`/g)].map(m => m[1]).filter(c => /^[\w<>./-]+\.(js|md|html|png|geojson)$/.test(c)))].sort().join(),
+      dates: [...new Set(t.match(/\d{4}-\d{2}-\d{2}/g) || [])].sort().join(),
+      heads: (t.match(/^## /gm) || []).length,
+      bullets: (t.match(/^(- |\d+\. )/gm) || []).length
+    };
+  };
+  const a = facts('README.md'), b = facts('README.en.md');
+  Object.keys(a).forEach(k => ok(a[k] === b[k] && !!a[k], 'README.md and README.en.md agree on ' + k + ' (' + a[k] + ' / ' + b[k] + ')'));
+  ok(a.code.split(',').filter(c => !/[<>]|geojson/.test(c)).every(c => fs.existsSync(path.join(__dirname, c))), 'README: every file it names exists');
 
   // --- 繁中 copy is Traditional ----------------------------------------------------
   // Characters that exist only in Simplified Chinese; one slipping into 繁中 copy goes unnoticed.

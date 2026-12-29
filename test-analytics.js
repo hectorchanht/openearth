@@ -112,6 +112,28 @@ module.exports = function (ok, known) {
     v.DA.setOptOut(false);
     ok(!('dawn-analytics-off' in v.store), 'analytics: opting back in clears the stored choice');
   }
+  {
+    const v = boot();
+    const oldId = v.store['dawn-anon-id'], oldSession = v.DA._state.sessionId;
+    const id = v.DA.resetId();
+    ok(!!oldId && !!id && id !== oldId && v.store['dawn-anon-id'] === id && v.DA._state.sessionId !== oldSession, 'analytics: resetting the anonymous id stores a new id and starts a new session');
+    ok(v.sent().length === 2 && v.sent().every(e => e.distinct_id === oldId), 'analytics: what was queued before the reset goes out under the old id');
+    const n = v.sent().length;
+    v.DA.track('cta_click', { cta_id: 'x' }); v.DA.flush();
+    const after = v.sent().slice(n);
+    ok(after.length === 1 && after[0].distinct_id === id && !JSON.stringify(after).includes(oldId), 'analytics: after the reset the old id is never sent again');
+  }
+  {
+    const v = boot({ dnt: '1', store: { 'dawn-anon-id': 'old' } });
+    ok(v.DA.resetId() === '' && !('dawn-anon-id' in v.store) && v.sent().length === 0, 'analytics: a reset while collection is off forgets the id, makes no new one and sends nothing');
+  }
+  {
+    const v = boot();
+    v.fireDoc('visibilitychange', {});
+    ok(v.beacons.length === 0, 'analytics: coming back to the tab sends nothing by itself');
+    v.ctx.document.visibilityState = 'hidden'; v.fireDoc('visibilitychange', {});
+    ok(v.names().join() === 'session_start,pageview' && v.DA._state.enabled, 'analytics: hiding the tab sends what is queued (mobile may never fire pagehide) and the session goes on');
+  }
   // The module header says "Settings opt-out toggle must call DA.setOptOut" and the page comment says
   // "opt-out in footer/settings", but nothing on the page calls it: only Do-Not-Track turns collection
   // off. The footer's Privacy link is on dawnstudio.app, another origin, so it cannot set this flag.

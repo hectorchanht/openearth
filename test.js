@@ -265,7 +265,10 @@ require('./test-analytics.js')(ok, (cond, name) => { if (cond) ok(true, name); e
 require('./test-copy.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
 require('./test-tooling.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
 require('./test-a11y.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
-KNOWN.forEach(n => console.warn('KNOWN BUG (not counted as a failure; see .planning/audits/coverage-2026-12-*.md): ' + n));
-
-console.log((failed ? 'FAILED' : 'ok') + ' — ' + passed + ' passed, ' + failed + ' failed' + (KNOWN.length ? ', ' + KNOWN.length + ' known bugs' : ''));
-process.exit(failed ? 1 : 0);
+// the publish tests await the real middleware, so the summary waits for them; a throw there is a failure, not silence
+process.exitCode = 1; // if they never settle, node would otherwise exit 0 with no summary
+require('./test-publish.js')(ok).catch(e => ok(false, 'test-publish.js threw: ' + (e && e.stack))).then(() => {
+  KNOWN.forEach(n => console.warn('KNOWN BUG (not counted as a failure; see .planning/audits/coverage-2026-12-*.md): ' + n));
+  console.log((failed ? 'FAILED' : 'ok') + ' — ' + passed + ' passed, ' + failed + ' failed' + (KNOWN.length ? ', ' + KNOWN.length + ' known bugs' : ''));
+  process.exit(failed ? 1 : 0);
+});
