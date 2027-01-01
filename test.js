@@ -5,11 +5,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const H = require('./hall.js');
-const ORDER = require('./halls/index.js');
-const RAW = {}; const LANDS = {};
-ORDER.forEach(id => { RAW[id] = require('./halls/' + id + '.js'); LANDS[id] = require('./halls/' + id + '-land.js'); });
-const ATLAS = H.resolveHalls(ORDER.map(id => RAW[id]));
+const { H, ORDER, RAW, LANDS, ATLAS, clone, doc, node, all } = require('./test-helpers.js');
 const HALL = ATLAS.halls['east-asia'];
 const SEA = ATLAS.halls['south-east-asia'];
 
@@ -17,29 +13,8 @@ let failed = 0, passed = 0;
 function ok(cond, name) {
   if (cond) { passed++; } else { failed++; console.error('FAIL ' + name); }
 }
-const clone = o => JSON.parse(JSON.stringify(o));
 
-// --- tiny DOM, enough for hall.render -----------------------------------------
-function node(tag) {
-  return {
-    tagName: String(tag).toUpperCase(), children: [], attrs: {}, className: '', listeners: {}, _text: '',
-    get firstChild() { return this.children[0] || null; },
-    get textContent() { return this._text + this.children.map(c => c.textContent).join(''); },
-    set textContent(v) { this._text = String(v); this.children = []; },
-    set id(v) { this.attrs.id = v; }, get id() { return this.attrs.id; },
-    setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'class') this.className = String(v); },
-    appendChild(c) { this.children.push(c); return c; },
-    removeChild(c) { this.children.splice(this.children.indexOf(c), 1); return c; },
-    addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); },
-    fire(t, ev) { (this.listeners[t] || []).forEach(f => f(Object.assign({ target: this, preventDefault() {} }, ev))); }
-  };
-}
-const doc = {
-  createElement: node,
-  createElementNS: (ns, t) => node(t),
-  createTextNode: t => { const n = node('#text'); n._text = t; return n; }
-};
-function all(n, pred, out = []) { if (pred(n)) out.push(n); n.children.forEach(c => all(c, pred, out)); return out; }
+// --- hall.render on the shared fake DOM -----------------------------------------
 function renderWith(hall, state, land) {
   const mounts = { map: node('div'), cards: node('div') };
   const picks = [];
@@ -258,17 +233,13 @@ ok(/東南亞/.test(fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8')),
 
 // --- edge cases + page wiring (coverage burn 2026-12-07) -----------------------
 const KNOWN = [];
-require('./test-edges.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
-require('./test-land.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
-require('./test-render.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
-require('./test-analytics.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
-require('./test-copy.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
-require('./test-tooling.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
-require('./test-a11y.js')(ok, (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); });
+const known = (cond, name) => { if (cond) ok(true, name); else KNOWN.push(name); };
+['./test-edges.js', './test-land.js', './test-render.js', './test-analytics.js', './test-copy.js', './test-tooling.js', './test-a11y.js', './test-shell.js']
+  .forEach(f => require(f)(ok, known));
 // the publish tests await the real middleware, so the summary waits for them; a throw there is a failure, not silence
 process.exitCode = 1; // if they never settle, node would otherwise exit 0 with no summary
 require('./test-publish.js')(ok).catch(e => ok(false, 'test-publish.js threw: ' + (e && e.stack))).then(() => {
-  KNOWN.forEach(n => console.warn('KNOWN BUG (not counted as a failure; see .planning/audits/coverage-2026-12-*.md): ' + n));
+  KNOWN.forEach(n => console.warn('KNOWN BUG (not counted as a failure; see .planning/audits/coverage-*.md): ' + n));
   console.log((failed ? 'FAILED' : 'ok') + ' — ' + passed + ' passed, ' + failed + ' failed' + (KNOWN.length ? ', ' + KNOWN.length + ' known bugs' : ''));
   process.exit(failed ? 1 : 0);
 });

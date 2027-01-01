@@ -6,14 +6,9 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const H = require('./hall.js');
-const ORDER = require('./halls/index.js');
+const { ORDER, ATLAS, read, html } = require('./test-helpers.js');
 
 module.exports = function (ok, known) {
-  const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
-  const html = read('index.html');
-  const ATLAS = H.resolveHalls(ORDER.map(id => require('./halls/' + id + '.js')));
-
   // --- the page dictionary L -------------------------------------------------------
   const lSrc = (html.match(/const L=(\{[\s\S]*?\});var HS=/) || [])[1];
   ok(!!lSrc, 'copy: the page dictionary L is found');

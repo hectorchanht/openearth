@@ -5,28 +5,11 @@
 // `problems` so the page can say so instead of failing silently." index.html does not wrap render()
 // in try/catch, so a throw here leaves the hall blank with no on-page warning.
 'use strict';
-const H = require('./hall.js');
-const ORDER = require('./halls/index.js');
+const { H, ORDER, RAW, ATLAS, clone, doc, node, all } = require('./test-helpers.js');
 
 module.exports = function (ok, known) {
-  const RAW = {}; ORDER.forEach(id => { RAW[id] = require('./halls/' + id + '.js'); });
-  const ATLAS = H.resolveHalls(ORDER.map(id => RAW[id]));
   const EA = ATLAS.halls['east-asia'];
-  const clone = o => JSON.parse(JSON.stringify(o));
 
-  // minimal fake DOM, enough for render()
-  function node(tag) {
-    return {
-      tagName: String(tag).toUpperCase(), children: [], attrs: {}, className: '', textContent: '', listeners: {},
-      get firstChild() { return this.children[0]; },
-      appendChild(n) { this.children.push(n); return n; },
-      removeChild(n) { this.children.splice(this.children.indexOf(n), 1); return n; },
-      setAttribute(k, v) { this.attrs[k] = String(v); },
-      addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
-    };
-  }
-  const doc = { createElement: node, createElementNS: (ns, t) => node(t), createTextNode: t => { const n = node('#text'); n.textContent = t; return n; } };
-  const all = (n, pred, out = []) => { if (pred(n)) out.push(n); n.children.forEach(c => all(c, pred, out)); return out; };
   function tryRender(hall, state) {
     const mounts = { map: node('div'), cards: node('div') };
     try {
@@ -95,7 +78,7 @@ module.exports = function (ok, known) {
     const r = tryRender(h, { lang: 'zh' });
     const t = all(r.mounts.map, n => n.tagName === 'G' && n.attrs['data-card'] === 'japan')[0].children.find(n => n.tagName === 'TEXT');
     // KNOWN BUG 8
-    known(probs.some(m => /japan: short/.test(m)) || (typeof t.textContent === 'string' && t.textContent !== ''),
+    known(probs.some(m => /japan: short/.test(m)) || (t.textContent !== 'undefined' && t.textContent !== ''),
       'hallProblems: a short name missing its zh is caught (today it passes and the 中文 map label is set to undefined, which a browser shows as the word "undefined")');
   }
   // shipped data guard for the unvalidated optional fields

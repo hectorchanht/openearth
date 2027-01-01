@@ -2,17 +2,10 @@
 // Run through test.js (`node test.js`), which passes its `ok` in. Known bugs found here are reported
 // through `known` instead of `ok`, so CI stays green until product code is fixed; flip them to `ok` then.
 'use strict';
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
-const H = require('./hall.js');
-const ORDER = require('./halls/index.js');
+const { H, ORDER, ATLAS, RAW, LANDS, clone, html, inlineScripts, doc, node, all, bootPage: boot } = require('./test-helpers.js');
 
 module.exports = function (ok, known) {
-  const RAW = {}; ORDER.forEach(id => { RAW[id] = require('./halls/' + id + '.js'); });
-  const ATLAS = H.resolveHalls(ORDER.map(id => RAW[id]));
   const EA = ATLAS.halls['east-asia'];
-  const clone = o => JSON.parse(JSON.stringify(o));
 
   // --- projection ---------------------------------------------------------------
   {
@@ -91,19 +84,8 @@ module.exports = function (ok, known) {
 
   // --- render edges -------------------------------------------------------------
   {
-    const node = tag => ({ tagName: String(tag).toUpperCase(), children: [], attrs: {}, className: '', listeners: {}, _text: '',
-      get firstChild() { return this.children[0] || null; },
-      get textContent() { return this._text + this.children.map(c => c.textContent).join(''); },
-      set textContent(v) { this._text = String(v); this.children = []; },
-      set id(v) { this.attrs.id = v; }, get id() { return this.attrs.id; },
-      setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'class') this.className = String(v); },
-      appendChild(c) { this.children.push(c); return c; }, removeChild(c) { this.children.splice(this.children.indexOf(c), 1); return c; },
-      addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); },
-      fire(t, ev) { (this.listeners[t] || []).forEach(f => f(Object.assign({ target: this, preventDefault() {} }, ev))); } });
-    const doc = { createElement: node, createElementNS: (ns, t) => node(t), createTextNode: t => { const n = node('#text'); n._text = t; return n; } };
-    const all = (n, pred, out = []) => { if (pred(n)) out.push(n); n.children.forEach(c => all(c, pred, out)); return out; };
     const mounts = { map: node('div'), cards: node('div') }, picks = [];
-    const LAND = require('./halls/east-asia-land.js');
+    const LAND = LANDS['east-asia'];
     const go = (st, h) => H.render(doc, mounts, h || EA, LAND, Object.assign({ hall: 'east-asia', lang: 'en', card: null }, st), (id, s, hid) => picks.push([id, !!s, hid]), ATLAS.halls);
     go({});
     const nCards = all(mounts.cards, n => n.tagName === 'ARTICLE').length;
@@ -142,58 +124,12 @@ module.exports = function (ok, known) {
   }
 
   // --- page wiring: run the real index.html script against a fake DOM ------------
-  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-  const srcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
-  const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(s => /function hallRender/.test(s));
-  ok(!!inline && srcs.length >= 2, 'page: hall script found');
-  function boot(search, opts = {}) {
-    const byIdx = {}; const replaced = []; const scrolls = [];
-    function node(tag) {
-      const n = { tagName: String(tag).toUpperCase(), children: [], attrs: {}, className: '', listeners: {}, _text: '', dataset: {}, parent: null,
-        get firstChild() { return this.children[0] || null; },
-        get textContent() { return this._text + this.children.map(c => c.textContent).join(''); },
-        set textContent(v) { this._text = String(v); this.children = []; },
-        set innerHTML(v) { this._text = ''; this.children = []; },
-        set id(v) { this.attrs.id = v; }, get id() { return this.attrs.id; },
-        setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'class') this.className = String(v); },
-        getAttribute(k) { return this.attrs[k]; },
-        appendChild(c) { c.parent = this; this.children.push(c); return c; },
-        prepend(c) { c.parent = this; this.children.unshift(c); return c; },
-        removeChild(c) { this.children.splice(this.children.indexOf(c), 1); return c; },
-        addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); },
-        fire(t, ev) { (this.listeners[t] || []).forEach(f => f(Object.assign({ target: this, preventDefault() {} }, ev))); },
-        scrollIntoView(o) { scrolls.push([this.attrs.id, o]); } };
-      return n;
-    }
-    ['hallCards', 'hallMap', 'hallSwitch', 'b-en', 'b-zh'].forEach(id => { byIdx[id] = node(id === 'b-en' || id === 'b-zh' ? 'button' : 'div'); byIdx[id].attrs.id = id; });
-    const dataH = ['title', 'intro', 'scope'].map(k => { const n = node('p'); n.dataset.h = k; return n; });
-    const dataI = ['k5', 'k7'].map(k => { const n = node('p'); n.dataset.i = k; return n; });
-    const find = (n, id) => n.attrs.id === id ? n : n.children.reduce((a, c) => a || find(c, id), null);
-    const document = {
-      documentElement: { lang: 'en' },
-      createElement: node, createElementNS: (ns, t) => node(t), createTextNode: t => { const n = node('#text'); n._text = t; return n; },
-      getElementById: id => byIdx[id] || find(byIdx.hallCards, id),
-      querySelectorAll: sel => sel === '[data-h]' ? dataH : sel === '[data-i]' ? dataI : []
-    };
-    const errors = [];
-    const ctx = { document, location: { search, pathname: '/', hash: '' },
-      history: { replaceState: (a, b, url) => replaced.push(url) },
-      matchMedia: () => ({ matches: false }), console: { error: (...a) => errors.push(a), log() {} } };
-    ctx.window = ctx; ctx.self = ctx;
-    vm.createContext(ctx);
-    srcs.filter(s => /^\/(hall|halls\/)/.test(s)).filter(s => !(opts.skip || []).includes(s))
-      .forEach(s => vm.runInContext(fs.readFileSync(path.join(__dirname, s), 'utf8'), ctx, { filename: s }));
-    vm.runInContext(inline, ctx, { filename: 'index.html' });
-    const all = (n, pred, out = []) => { if (pred(n)) out.push(n); n.children.forEach(c => all(c, pred, out)); return out; };
-    const q = pred => all(byIdx.hallCards, pred);
-    return { ctx, byIdx, replaced, scrolls, errors, dataH, document, q, last: () => replaced[replaced.length - 1],
-      HS: () => vm.runInContext('HS', ctx), sw: () => all(byIdx.hallSwitch, n => n.tagName === 'BUTTON') };
-  }
+  ok(inlineScripts.some(s => /function hallRender/.test(s)) && /<script src="\/hall\.js">/.test(html), 'page: hall script found');
   {
     const p = boot('?lang=zh&card=fajiu');
     ok(p.HS().hall === 'east-asia' && p.HS().lang === 'zh' && p.HS().card === 'fajiu', 'page: an old link boots hall 1 in 繁中 on its card');
     ok(p.last() === '/?lang=zh&card=fajiu', 'page: the URL is kept as given: ' + p.last());
-    ok(p.document.documentElement.lang === 'zh-Hant' && p.byIdx['b-zh'].attrs['aria-pressed'] === 'true', 'page: html lang and the language button follow');
+    ok(p.document.documentElement.lang === 'zh-Hant' && p.ids['b-zh'].attrs['aria-pressed'] === 'true', 'page: html lang and the language button follow');
     ok(p.q(n => n.attrs['aria-current'] === 'true').map(n => n.attrs['data-card']).join() === 'fajiu', 'page: the linked card is the current one');
     ok(p.scrolls.some(s => s[0] === 'card-fajiu'), 'page: the linked card is scrolled into view on load');
     ok(p.dataH[0].textContent === EA.title.zh, 'page: hall title text comes from the hall, in 繁中');
@@ -219,7 +155,7 @@ module.exports = function (ok, known) {
     // switcher and language
     p.sw()[0].onclick();
     ok(p.HS().hall === 'east-asia' && p.HS().card === null && p.last() === '/?lang=zh', 'page: the switcher changes hall and drops the card');
-    p.byIdx['b-en'].onclick();
+    p.ids['b-en'].onclick();
     ok(p.HS().lang === 'en' && p.last() === '/' && p.document.documentElement.lang === 'en', 'page: EN button drops lang from the URL');
   }
   {

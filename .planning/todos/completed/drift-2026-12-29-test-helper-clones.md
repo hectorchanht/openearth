@@ -22,3 +22,7 @@ source: .planning/audits/drift-2026-12-29.md (D11)
 ## Suggested fix
 
 One `test-helpers.js` holding the fake DOM from test.js and the atlas loader; every test file requires it. No product module or library is copied in the scanned code.
+
+## Done
+
+2027-01-01: `test-helpers.js` holds the setup; `sweep.js repo .` reports 0 clones.

@@ -41,7 +41,7 @@ module.exports = async function (ok) {
   // --- every file in the repo is either site or not ----------------------------------
   const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: __dirname, encoding: 'utf8' }).split('\0').filter(Boolean);
   const served = tracked.filter(f => direct('/' + f) || isPublic('/' + f));
-  const SITE = f => ['index.html', '404.html', 'hall.js', 'dawn-chrome.json', 'site.webmanifest', 'favicon.ico', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'og.png'].includes(f) ||
+  const SITE = f => ['index.html', '404.html', 'hall.js', 'sw.js', 'dawn-chrome.json', 'site.webmanifest', 'favicon.ico', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'og.png'].includes(f) ||
     /^halls\/(index|[a-z-]+)\.js$/.test(f);
   const leaked = served.filter(f => !SITE(f)), missing = tracked.filter(f => SITE(f) && !served.includes(f));
   ok(leaked.length === 0, 'publish: no repo-only file is served (' + leaked.join() + ')');
